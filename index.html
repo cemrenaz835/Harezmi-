@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="tr" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Nasreddin Hoca Bilgelik Oyunu</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        * { font-family: 'Nunito', sans-serif; -webkit-tap-highlight-color: transparent; }
+        
+        body {
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+            margin: 0;
+            transition: background-image 0.8s ease-in-out;
+        }
+
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.75);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.2);
+        }
+
+        .card-base { transition: all 0.3s ease; border: 2px solid transparent; }
+        .is-selected { background: rgba(245, 158, 11, 0.6) !important; border-color: #f59e0b !important; }
+        .is-correct { background: rgba(34, 197, 94, 0.6) !important; border-color: #16a34a !important; }
+        .is-wrong { background: rgba(239, 68, 68, 0.6) !important; border-color: #dc2626 !important; }
+
+        .badge-base {
+            position: absolute; left: -12px; top: 50%; transform: translateY(-50%);
+            width: 32px; height: 32px; border-radius: 50%; display: flex;
+            align-items: center; justify-content: center; font-weight: 800;
+        }
+
+        #startScreen { background-image: url('nh.png'); background-size: cover; background-position: center; }
+    </style>
+</head>
+<body class="h-full" id="mainBody">
+
+    <!-- Başlangıç Ekranı -->
+    <div id="startScreen" class="fixed inset-0 z-50 flex items-center justify-center p-6">
+        <div class="glass-panel w-full max-w-sm p-10 rounded-[3rem] text-center">
+            <h1 class="text-3xl font-900 text-black mb-2">Hoş Geldin!</h1>
+            <p class="text-black font-700 mb-6">Önce adını bahşet, sonra başlayalım.</p>
+            <input type="text" id="userNameInput" placeholder="Adını buraya yaz..." 
+                class="w-full px-6 py-4 mb-6 rounded-2xl bg-white/50 border-2 border-white outline-none text-center font-800 text-black text-lg">
+            <button onclick="startGame()" class="w-full py-4 bg-pink-600 text-white rounded-2xl font-900 text-xl shadow-lg active:scale-95 transition-all">
+                OYUNA BAŞLA
+            </button>
+        </div>
+    </div>
+
+    <!-- Oyun Ekranı -->
+    <div id="gameUI" class="hidden max-w-2xl mx-auto px-4 py-8 pb-44">
+        <header class="mb-8 glass-panel p-5 rounded-[2.5rem] text-center">
+            <h2 id="welcomeText" class="text-xl font-900 text-black">...</h2>
+            <p id="storyTitle" class="text-pink-800 font-900 text-sm mt-2 uppercase tracking-widest">Hikaye Yükleniyor</p>
+        </header>
+
+        <div id="resultBox" class="hidden mb-6 p-6 rounded-[2rem] text-center font-900 border-2 text-black"></div>
+        <div id="piecesContainer" class="space-y-4"></div>
+
+        <div class="fixed bottom-8 left-1/2 -translate-x-1/2 w-[90%] max-w-md flex gap-3 z-40">
+            <button onclick="checkOrder()" class="flex-[3] py-5 bg-pink-600 text-white rounded-3xl font-900 text-xl shadow-2xl active:translate-y-1 transition-all">
+                KONTROL ET
+            </button>
+            <button onclick="resetStory()" class="flex-1 glass-panel text-black rounded-3xl font-900 text-xl border-white active:scale-90 transition-all">
+                ↻
+            </button>
+        </div>
+    </div>
+
+    <!-- Final Ekranı -->
+    <div id="finalScreen" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-6 bg-white">
+        <div class="text-center w-full max-w-md">
+            <img src="nh.png" alt="Nasreddin Hoca" class="w-48 h-48 mx-auto mb-6 object-contain">
+            <h1 id="finalGreeting" class="text-4xl font-900 text-pink-600 mb-4 uppercase tracking-tighter"></h1>
+            <p class="text-xl font-800 text-gray-700 mb-8">Tüm bilgeliğini gösterdin ve oyunu başarıyla tamamladın!</p>
+            <img src="sehit.png" alt="Şehit" class="w-16 mx-auto mb-8 opacity-80">
+            <button onclick="location.reload()" class="px-10 py-4 bg-black text-white rounded-full font-900 text-lg shadow-xl active:scale-95 transition-all">
+                YENİDEN OYNA
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const stories = [
+            {
+                title: "Ya Tutarsa?",
+                bg: "yogurt.png",
+                pieces: [
+                    "Hoca bir gün göl kenarına gider.",
+                    "Elindeki yoğurdu göle boşaltmaya başlar.",
+                    "Görenler şaşırıp 'Hocam ne yapıyorsun?' diye sorar.",
+                    "Hoca 'Gölü mayalıyorum' cevabını verir.",
+                    "Komşuları 'Göl maya tutar mı hiç?' diye güler.",
+                    "Hoca gülümseyerek: 'Ya tutarsa?' der."
+                ],
+                lesson: "Ümit, bilgeliğin yarısıdır. Denemekten korkma!"
+            },
+            {
+                title: "Parayı Veren Düdüğü Çalar",
+                bg: "düdük.png",
+                pieces: [
+                    "Hoca pazara giderken çocuklar etrafını sarar.",
+                    "Hepsi birer düdük ister ama sadece biri para verir.",
+                    "Hoca akşam pazardan dönünce para veren çocuğa düdüğünü verir.",
+                    "Diğer çocuklar 'Hocam hani bizim düdüğümüz?' diye sorarlar.",
+                    "Hoca da cevabı yapıştırır:",
+                    "Parayı veren düdüğü çalar!"
+                ],
+                lesson: "Emek ve karşılık arasındaki dengeyi unutma."
+            },
+            {
+                title: "Kazan Doğurdu",
+                bg: "kazan.png",
+                pieces: [
+                    "Hoca komşusundan bir kazan ödünç alır.",
+                    "Geri verirken içine küçük bir tencere koyar.",
+                    "Komşusu 'Bu ne?' deyince Hoca 'Kazan doğurdu' der.",
+                    "Hoca kazanı tekrar alır ama geri getirmez.",
+                    "Komşusu sorunca Hoca 'Kazan öldü' der.",
+                    "Komşusu şaşırınca Hoca: 'Doğurduğuna inanıyorsun da öldüğüne neden inanmıyorsun?' der."
+                ],
+                lesson: "Dürüstlükten ayrılma, başkasının malına göz dikme."
+            },
+            {
+                title: "Ye Kürküm Ye",
+                bg: "kürk.png",
+                pieces: [
+                    "Hoca bir davete eski elbiseleriyle gider.",
+                    "Kimse ona ilgi göstermez, onunla konuşmaz.",
+                    "Hoca hemen eve gidip en güzel kürkünü giyip geri döner.",
+                    "Bu sefer büyük bir hürmetle karşılanır.",
+                    "Yemek başlayınca kürkünün ucunu tabağa uzatır.",
+                    "Hoca der ki: 'Ye kürküm ye, bu itibar sana!'"
+                ],
+                lesson: "Önemli olan dış güzellik değil iç güzelliktir. İnsanın kişiliği kötüyse dış güzellik hiç bir işe yaramaz."
+            },
+            {
+                title: "İpe Un Sermek",
+                bg: "ip.png",
+                pieces: [
+                    "Komşusu Hoca'dan çamaşır ipini istemeye gelir.",
+                    "Hoca içeri girip çıkar ve 'İpe un serdim, veremem' der.",
+                    "Komşusu şaşırıp 'İpe un mu serilir hocam?' der.",
+                    "Hoca 'Gönlüm olmayınca öyle bir serilir ki!' der."
+                ],
+                lesson: "Başkasından bir şey isterken karşı tarafın durumunu düşünerek istemeliyiz."
+            }
+        ];
+
+        let currentStoryIndex = 0;
+        let userOrder = [];
+        let shuffledData = [];
+        let isChecked = false;
+        let playerName = "";
+
+        function startGame() {
+            const input = document.getElementById('userNameInput');
+            playerName = input.value.trim() || "Evlat";
+            document.getElementById('startScreen').classList.add('hidden');
+            document.getElementById('gameUI').classList.remove('hidden');
+            document.getElementById('welcomeText').innerText = `Haydi bakalım, ${playerName}!`;
+            loadStory(0);
+        }
+
+        function loadStory(idx) {
+            currentStoryIndex = idx;
+            userOrder = [];
+            isChecked = false;
+            const story = stories[idx];
+            document.getElementById('mainBody').style.backgroundImage = `url('${story.bg}')`;
+            document.getElementById('storyTitle').innerText = story.title;
+            document.getElementById('resultBox').classList.add('hidden');
+            shuffledData = story.pieces.map((text, originalIndex) => ({ text, originalIndex })).sort(() => Math.random() - 0.5);
+            render();
+        }
+
+        function render() {
+            const container = document.getElementById('piecesContainer');
+            container.innerHTML = '';
+            shuffledData.forEach((item, idx) => {
+                const selectionIndex = userOrder.indexOf(idx);
+                const isSelected = selectionIndex !== -1;
+                let stateClass = "glass-panel";
+                let badgeClass = "bg-black text-white";
+
+                if (isSelected && !isChecked) {
+                    stateClass = "is-selected";
+                    badgeClass = "bg-amber-600 text-white";
+                } else if (isChecked) {
+                    const isCorrect = item.originalIndex === selectionIndex;
+                    stateClass = isCorrect ? "is-correct" : "is-wrong";
+                    badgeClass = isCorrect ? "bg-green-700 text-white" : "bg-red-700 text-white";
+                }
+
+                const card = document.createElement('div');
+                card.className = `card-base relative p-6 pl-14 rounded-[2rem] font-800 text-black shadow-lg ${stateClass} cursor-pointer`;
+                card.onclick = () => { if(!isChecked) toggleSelect(idx) };
+                card.innerHTML = `<div class="badge-base ${badgeClass}">${isSelected ? (selectionIndex + 1) : '?'}</div>${item.text}`;
+                container.appendChild(card);
+            });
+        }
+
+        function toggleSelect(idx) {
+            const pos = userOrder.indexOf(idx);
+            if (pos === -1) userOrder.push(idx);
+            else userOrder.splice(pos, 1);
+            render();
+        }
+
+        function checkOrder() {
+            if (userOrder.length < shuffledData.length) return;
+            isChecked = true;
+            render();
+            const isAllCorrect = userOrder.every((shuffledIdx, currentPos) => shuffledData[shuffledIdx].originalIndex === currentPos);
+            const rb = document.getElementById('resultBox');
+            rb.classList.remove('hidden');
+
+            if (isAllCorrect) {
+                rb.className = "mb-6 p-6 rounded-[2rem] bg-green-100/90 border-green-600 text-black block";
+                rb.innerHTML = `<h3 class="text-2xl font-900">TEBRİKLER! 🎉</h3>
+                                <p class="mb-2">Tebrikler <b>${playerName}</b>, bir sonraki fıkraya geçebilirsin!</p>
+                                <hr class="border-green-300 my-2">
+                                <p class="italic text-sm">${stories[currentStoryIndex].lesson}</p>`;
+                
+                if (currentStoryIndex < stories.length - 1) {
+                    setTimeout(() => { if(confirm("Sonraki fıkraya geçelim mi?")) loadStory(currentStoryIndex + 1); }, 1500);
+                } else {
+                    // Oyun tamamen bittiğinde çalışacak kod:
+                    setTimeout(showFinalScreen, 1000);
+                }
+            } else {
+                rb.className = "mb-6 p-4 rounded-[2rem] bg-red-100/90 border-red-600 text-black block";
+                rb.innerHTML = `<h3 class="text-xl font-900">OLMADI! </h3>
+                                <p>Sanırım bir hata yaptın <b>${playerName}</b>, tekrar dene!</p>`;
+            }
+        }
+
+        function showFinalScreen() {
+            document.getElementById('gameUI').classList.add('hidden');
+            const finalScreen = document.getElementById('finalScreen');
+            const finalGreeting = document.getElementById('finalGreeting');
+            finalGreeting.innerText = `TEBRİKLER ${playerName}!!!`;
+            finalScreen.classList.remove('hidden');
+            
+            // Konfeti Efekti
+            const duration = 5 * 1000;
+            const animationEnd = Date.now() + duration;
+            const defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 100 };
+
+            function randomInRange(min, max) { return Math.random() * (max - min) + min; }
+
+            const interval = setInterval(function() {
+                const timeLeft = animationEnd - Date.now();
+                if (timeLeft <= 0) return clearInterval(interval);
+                const particleCount = 50 * (timeLeft / duration);
+                confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.1, 0.3), y: Math.random() - 0.2 } }));
+                confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.7, 0.9), y: Math.random() - 0.2 } }));
+            }, 250);
+        }
+
+        function resetStory() {
+            userOrder = [];
+            isChecked = false;
+            document.getElementById('resultBox').classList.add('hidden');
+            render();
+        }
+    </script>
+</body>
+</html>
